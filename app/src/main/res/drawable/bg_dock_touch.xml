@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  操作坞圆扣的**触摸反馈层**：没有底（玻璃本体由 GL 在预览通道里画），
+  只保留水波纹与聚焦环。
+
+  为什么不留底色：玻璃效果在 GL 里采样真实相机画面做折射，这层只要透明，
+  水波纹画在玻璃上面正好当点击反馈；聚焦环（外接键盘/遥控）是原生无障碍信号，
+  继续由这里画。
+-->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 聚焦：2dp 琥珀环 -->
+    <item android:state_focused="true">
+        <shape android:shape="oval">
+            <solid android:color="@android:color/transparent" />
+            <stroke
+                android:width="@dimen/rule_strong"
+                android:color="@color/accent" />
+        </shape>
+    </item>
+
+    <item>
+        <ripple android:color="@color/ripple_on_paper">
+            <item>
+                <shape android:shape="oval">
+                    <solid android:color="@android:color/transparent" />
+                </shape>
+            </item>
+        </ripple>
+    </item>
+</selector>

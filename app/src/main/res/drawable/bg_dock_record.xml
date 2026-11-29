@@ -3,7 +3,7 @@
   操作坞里的主按钮（录像）：与三枚次要按钮同一套「水滴玻璃」，只是底色是红。
   红色仍是全场唯一的实心强调（rec_fill），玻璃只叠高光与边缘，不改红本身。
 
-  四层与 bg_dock_button 一致：底色 / 顶部高光 / 内圈倒角 / 外沿亮环。
+  边缘同样是一圈亮边 + 内缘柔光（不再画第二圈细环，见 bg_dock_button 的说明）。
 -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
 
@@ -44,16 +44,16 @@
                                 android:endColor="@android:color/transparent" />
                         </shape>
                     </item>
-                    <item
-                        android:bottom="@dimen/glass_bevel_inset"
-                        android:left="@dimen/glass_bevel_inset"
-                        android:right="@dimen/glass_bevel_inset"
-                        android:top="@dimen/glass_bevel_inset">
+                    <item>
                         <shape android:shape="oval">
-                            <solid android:color="@android:color/transparent" />
-                            <stroke
-                                android:width="@dimen/rule_hair"
-                                android:color="@color/glass_bevel" />
+                            <gradient
+                                android:type="radial"
+                                android:centerX="0.5"
+                                android:centerY="0.5"
+                                android:gradientRadius="50%"
+                                android:startColor="@android:color/transparent"
+                                android:centerColor="@android:color/transparent"
+                                android:endColor="@color/glass_edge_glow" />
                         </shape>
                     </item>
                     <item>

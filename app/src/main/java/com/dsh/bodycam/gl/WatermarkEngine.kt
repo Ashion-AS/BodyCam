@@ -26,6 +26,16 @@ object WatermarkEngine {
     external fun nativeSetPreRecordSurface(handle: Long, surface: Surface?)
     external fun nativePromotePreRecordToEncoder(handle: Long): Boolean
     external fun nativeSetRecording(handle: Long, recording: Boolean)
+
+    /**
+     * 操作坞的液态玻璃按钮：每 4 个 float 描述一颗
+     * cx, cy, r, style（屏幕像素、左上角原点；style 0=玻璃 1=红实心 2=录像中）。
+     * 传空数组即清掉。
+     */
+    external fun nativeSetGlassButtons(handle: Long, data: FloatArray)
+
+    /** 玻璃层是否可用（老驱动编不出片元着色器时调用方要退回 XML 底） */
+    external fun nativeGlassSupported(handle: Long): Boolean
     external fun nativeSetWatermark(
         handle: Long,
         slot: Int,

@@ -2,14 +2,19 @@
 <!--
   操作坞里的圆形次要按钮（拍照 / 录音 / 文件）：iOS 26/27 那种「水滴玻璃」扣。
 
-  四层叠出边缘厚度，缺一层就会退化成「一条描边的圆」：
-    1. 底色：上下渐变（上亮下暗）——球面受光的第一层暗示；
-    2. 顶部高光：自上而下淡出的一道白，玻璃的「亮面」；
-    3. 内圈倒角：内缩 3dp 的淡白细环，与外沿错开才有厚度；
-    4. 外沿亮环：最外 1dp 的亮白环，就是水滴的边缘反射。
+  边缘是**一圈亮边 + 内缘柔光**，不是两圈线：
+  早先在外沿内侧 3dp 又画了一圈细环，远看就成了「两个同心圆」，像靶心。
+  现在改成径向渐变把内缘整体提亮，和外沿的 1dp 亮环接成一道厚度，
+  这才是水滴边缘的样子。
 
-  图标所在的那圈留白是半透明的（底色只到 38~40%），画面透得出来。
-  聚焦仍是 2dp 琥珀环（键盘/外设操作时的焦点信号），其余状态都是玻璃扣。
+  四层：
+    1. 底色：上下渐变（上亮下暗），球面受光；
+    2. 顶部高光：自上而下淡出的一道白，玻璃的亮面；
+    3. 内缘柔光：径向渐变，中心透明、越靠边越亮，让边缘看起来是厚玻璃；
+    4. 外沿亮环：最外 1dp 亮白环，即水滴的边缘反射。
+
+  图标所在的那圈留白是半透明的（底色只到 12~30%），画面透得出来。
+  聚焦仍是 2dp 琥珀环（键盘/外设操作时的焦点信号）。
 -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
 
@@ -61,17 +66,17 @@
                                 android:endColor="@android:color/transparent" />
                         </shape>
                     </item>
-                    <!-- 3. 内圈倒角：与外沿错开 3dp 的淡白细环 -->
-                    <item
-                        android:bottom="@dimen/glass_bevel_inset"
-                        android:left="@dimen/glass_bevel_inset"
-                        android:right="@dimen/glass_bevel_inset"
-                        android:top="@dimen/glass_bevel_inset">
+                    <!-- 3. 内缘柔光：越靠边越亮，与外沿接成一道厚度 -->
+                    <item>
                         <shape android:shape="oval">
-                            <solid android:color="@android:color/transparent" />
-                            <stroke
-                                android:width="@dimen/rule_hair"
-                                android:color="@color/glass_bevel" />
+                            <gradient
+                                android:type="radial"
+                                android:centerX="0.5"
+                                android:centerY="0.5"
+                                android:gradientRadius="50%"
+                                android:startColor="@android:color/transparent"
+                                android:centerColor="@android:color/transparent"
+                                android:endColor="@color/glass_edge_glow" />
                         </shape>
                     </item>
                     <!-- 4. 外沿亮环：水滴的边缘反射 -->

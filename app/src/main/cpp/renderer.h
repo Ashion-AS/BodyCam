@@ -83,6 +83,26 @@ public:
     bool promotePreRecordToEncoder();
 
     /**
+     * 底部操作坞的液态玻璃按钮（屏幕像素坐标，左上角原点）。
+     *
+     * 只在预览通道里画：它采样的就是画面上那层相机图像，烧进录像没有意义
+     * （录像画面里不该出现按钮）。绘制发生在预览 drawScene 之后、swap 之前。
+     */
+    struct GlassButton {
+        float cx = 0.f;
+        float cy = 0.f;
+        float r = 0.f;
+        /** 0 = 玻璃，1 = 红实心（录像键），2 = 录像中（深底 + 红环） */
+        int style = 0;
+    };
+
+    /** 由 Java 层在布局/状态变化时调用；线程安全，渲染线程下一帧生效 */
+    void setGlassButtons(const float* data, int count);
+
+    /** 玻璃层是否真的可用（片元着色器编不出来时为 false，调用方退回 XML 底） */
+    bool glassSupported() const { return glassProgram_ != 0; }
+
+    /**
      * 更新某一块水印：像素为 RGBA_8888 预乘 alpha。
      *
      * @param slot 水印槽号（0~3），四角各一块；同一槽重复调用即覆盖。
@@ -122,6 +142,9 @@ private:
     void renderFrame();
     void drawScene(int targetWidth, int targetHeight, bool fitInside, bool withWatermark);
 
+    void drawGlassButtons(int targetWidth, int targetHeight);
+
+
     void post(std::function<void()> fn);
     bool postAndWait(const std::function<void()>& fn);
 
@@ -148,6 +171,26 @@ private:
     std::atomic<int> cameraTexId_{0};
     GLuint cameraProgram_ = 0;
     GLuint watermarkProgram_ = 0;
+    GLuint glassProgram_ = 0;
+
+    // 玻璃按钮：Java 层写入、渲染线程读取，用一把小锁保护
+    std::mutex glassLock_;
+    std::vector<GlassButton> glassButtons_;
+    /** drawScene 最近一次用的视口与相机纹理矩阵，玻璃通道按同一套映射采样 */
+    int vpX_ = 0;
+    int vpY_ = 0;
+    int vpW_ = 0;
+    int vpH_ = 0;
+    float lastTexM_[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+
+    GLint glassMatrixLoc_ = -1;
+    GLint glassSamplerLoc_ = -1;
+    GLint glassTexMatrixLoc_ = -1;
+    GLint glassTexOriginLoc_ = -1;
+    GLint glassTexScaleLoc_ = -1;
+    GLint glassPxToUVLoc_ = -1;
+    GLint glassFillLoc_ = -1;
+    GLint glassRimLoc_ = -1;
 
     GLint camPosLoc_ = -1;
     GLint camTexLoc_ = -1;

@@ -4,7 +4,7 @@
   与「未录像的红实心」一暗一亮，一眼可辨，仍是同一个红信号。
 
   但它是「停止」键，不能因为状态切换就换一套造型——所以照样是水滴玻璃：
-  深底 + 顶部高光 + 内圈倒角，外沿换成 2dp 红环（这是「正在录」的信号本身）。
+  深底 + 顶部高光 + 内缘柔光，外沿换成 2dp 红环（这是「正在录」的信号本身）。
 -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
 
@@ -45,16 +45,16 @@
                                 android:endColor="@android:color/transparent" />
                         </shape>
                     </item>
-                    <item
-                        android:bottom="@dimen/glass_bevel_inset"
-                        android:left="@dimen/glass_bevel_inset"
-                        android:right="@dimen/glass_bevel_inset"
-                        android:top="@dimen/glass_bevel_inset">
+                    <item>
                         <shape android:shape="oval">
-                            <solid android:color="@android:color/transparent" />
-                            <stroke
-                                android:width="@dimen/rule_hair"
-                                android:color="@color/glass_bevel" />
+                            <gradient
+                                android:type="radial"
+                                android:centerX="0.5"
+                                android:centerY="0.5"
+                                android:gradientRadius="50%"
+                                android:startColor="@android:color/transparent"
+                                android:centerColor="@android:color/transparent"
+                                android:endColor="@color/glass_edge_glow" />
                         </shape>
                     </item>
                     <item>

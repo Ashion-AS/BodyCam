@@ -113,6 +113,18 @@ class GlPipeline(val videoWidth: Int, val videoHeight: Int) {
         if (available) WatermarkEngine.nativeSetRotation(handle, degrees)
     }
 
+    /**
+     * 操作坞的液态玻璃按钮：每 4 个 float 为 `cx, cy, r, style`
+     * （屏幕像素、左上角原点）。渲染器只在预览通道里画它，
+     * 所以录像画面里不会出现按钮。
+     */
+    fun setGlassButtons(data: FloatArray) {
+        if (available) WatermarkEngine.nativeSetGlassButtons(handle, data)
+    }
+
+    /** 玻璃层是否可用；不可用时调用方要退回 XML 玻璃底，否则按钮会没有底 */
+    fun isGlassSupported(): Boolean = available && WatermarkEngine.nativeGlassSupported(handle)
+
     fun onFrameAvailable() {
         if (available) WatermarkEngine.nativeOnFrameAvailable(handle)
     }

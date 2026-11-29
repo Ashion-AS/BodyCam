@@ -330,6 +330,9 @@ bool GlRenderer::buildPrograms() {
     GLuint vs = compileShader(GL_VERTEX_SHADER, kVertexShader);
     GLuint camFs = compileShader(GL_FRAGMENT_SHADER, kCameraFragment);
     GLuint wmFs = compileShader(GL_FRAGMENT_SHADER, kWatermarkFragment);
+    // 玻璃按钮的片元着色器依赖 OES 扩展；老驱动编不过就退化成没有玻璃层，
+    // 不能因此让整个渲染器起不来（预览优先）
+    GLuint glassFs = compileShader(GL_FRAGMENT_SHADER, kGlassFragment);
     if (!vs || !camFs || !wmFs) return false;
 
     auto link = [&](GLuint fs) -> GLuint {
@@ -353,10 +356,16 @@ bool GlRenderer::buildPrograms() {
 
     cameraProgram_ = link(camFs);
     watermarkProgram_ = link(wmFs);
+    if (glassFs) glassProgram_ = link(glassFs);
     glDeleteShader(vs);
     glDeleteShader(camFs);
     glDeleteShader(wmFs);
+    if (glassFs) glDeleteShader(glassFs);
     if (!cameraProgram_ || !watermarkProgram_) return false;
+    if (!glassProgram_) {
+        // 玻璃层可选：编不出来只丢这个效果，预览照常
+        LOGW("glass shader unavailable, dock buttons fall back");
+    }
 
     camPosLoc_ = glGetAttribLocation(cameraProgram_, "aPos");
     camTexLoc_ = glGetAttribLocation(cameraProgram_, "aTex");
@@ -364,11 +373,20 @@ bool GlRenderer::buildPrograms() {
     camSamplerLoc_ = glGetUniformLocation(cameraProgram_, "sTex");
     camTexMatrixLoc_ = glGetUniformLocation(cameraProgram_, "uTexMatrix");
 
+    if (glassProgram_) {
+        glassMatrixLoc_ = glGetUniformLocation(glassProgram_, "uMatrix");
+        glassSamplerLoc_ = glGetUniformLocation(glassProgram_, "sTex");
+        glassTexMatrixLoc_ = glGetUniformLocation(glassProgram_, "uTexMatrix");
+        glassTexOriginLoc_ = glGetUniformLocation(glassProgram_, "uTexOrigin");
+        glassTexScaleLoc_ = glGetUniformLocation(glassProgram_, "uTexScale");
+        glassPxToUVLoc_ = glGetUniformLocation(glassProgram_, "uPxToUV");
+        glassFillLoc_ = glGetUniformLocation(glassProgram_, "uFill");
+        glassRimLoc_ = glGetUniformLocation(glassProgram_, "uRim");
+    }
     wmPosLoc_ = glGetAttribLocation(watermarkProgram_, "aPos");
     wmTexLoc_ = glGetAttribLocation(watermarkProgram_, "aTex");
     wmMatrixLoc_ = glGetUniformLocation(watermarkProgram_, "uMatrix");
     wmSamplerLoc_ = glGetUniformLocation(watermarkProgram_, "sTex");
-
     jfloatArray local = env_->NewFloatArray(16);
     if (!local) return false;
     texMatrixArray_ = static_cast<jfloatArray>(env_->NewGlobalRef(local));
@@ -492,6 +510,117 @@ void GlRenderer::uploadWatermarkIfNeeded() {
     }
 }
 
+// ---------------------------------------------------------------- 液态玻璃按钮
+
+void GlRenderer::setGlassButtons(const float* data, int count) {
+    std::vector<GlassButton> out;
+    if (data && count > 0) {
+        // 每个按钮 4 个 float：cx, cy, r, style
+        const int n = count / 4;
+        out.reserve(static_cast<size_t>(n));
+        for (int i = 0; i < n; i++) {
+            GlassButton b;
+            b.cx = data[i * 4];
+            b.cy = data[i * 4 + 1];
+            b.r = data[i * 4 + 2];
+            b.style = static_cast<int>(data[i * 4 + 3]);
+            if (b.r > 0.f) out.push_back(b);
+        }
+    }
+    std::lock_guard<std::mutex> lk(glassLock_);
+    glassButtons_.swap(out);
+}
+
+void GlRenderer::drawGlassButtons(int targetWidth, int targetHeight) {
+    if (!glassProgram_ || targetWidth <= 0 || targetHeight <= 0) return;
+    if (vpW_ <= 0 || vpH_ <= 0) return;
+
+    std::vector<GlassButton> buttons;
+    {
+        std::lock_guard<std::mutex> lk(glassLock_);
+        buttons = glassButtons_;
+    }
+    if (buttons.empty()) return;
+
+    const float W = static_cast<float>(targetWidth);
+    const float H = static_cast<float>(targetHeight);
+
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glUseProgram(glassProgram_);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_EXTERNAL_OES, cameraTex_);
+    glUniform1i(glassSamplerLoc_, 0);
+    glUniformMatrix4fv(glassTexMatrixLoc_, 1, GL_FALSE, lastTexM_);
+    glEnableVertexAttribArray(camPosLoc_);
+    glVertexAttribPointer(camPosLoc_, 2, GL_FLOAT, GL_FALSE, 0, kQuad);
+    glEnableVertexAttribArray(camTexLoc_);
+    glVertexAttribPointer(camTexLoc_, 2, GL_FLOAT, GL_FALSE, 0, kTexCoord);
+
+    for (const GlassButton& b : buttons) {
+        const float size = b.r * 2.f;
+        // 屏幕(左上原点, y 向下) → GL(左下原点, y 向上)
+        const float glLeft = b.cx - b.r;
+        const float glBottom = H - (b.cy + b.r);
+        // 1 个表面像素对应的纹理坐标步长（预览四边形把视口映射到 0..1）
+        const float pxU = 1.f / static_cast<float>(vpW_);
+        const float pxV = 1.f / static_cast<float>(vpH_);
+        // 这块方框在预览纹理坐标里的起点与跨度
+        const float u0 = (glLeft - static_cast<float>(vpX_)) * pxU;
+        const float v0 = (glBottom - static_cast<float>(vpY_)) * pxV;
+        const float du = size * pxU;
+        const float dv = size * pxV;
+
+        // 顶点矩阵：单位四边形 [-1,1] → 这块方框的 NDC。
+        //
+        // 注意换算基准是**视口**不是表面尺寸：预览是 cover 铺满，视口
+        // （vpW×vpH，实测 1710×3040）比表面（1440×3040）还宽、还带负偏移。
+        // 按表面尺寸算会横向放大 1710/1440 倍——圆扣变椭圆，圆心还会整体左移，
+        // 图标看起来就不居中了。
+        //   一个 NDC 单位 = vpW/2 像素（横向）、vpH/2 像素（纵向）
+        //   四边形跨度 2 → 直径 2r 像素需要缩放 2r/vpW（纵向同理）
+        const float fw = static_cast<float>(vpW_);
+        const float fh = static_cast<float>(vpH_);
+        const float fx = static_cast<float>(vpX_);
+        const float fy = static_cast<float>(vpY_);
+        const float sx = 2.f * b.r / fw;
+        const float sy = 2.f * b.r / fh;
+        const float tx = 2.f * (glLeft + b.r - fx) / fw - 1.f;
+        const float ty = 2.f * (glBottom + b.r - fy) / fh - 1.f;
+        const GLfloat m[16] = {
+                sx, 0, 0, 0,
+                0, sy, 0, 0,
+                0, 0, 1, 0,
+                tx, ty, 0, 1
+        };
+        glUniformMatrix4fv(glassMatrixLoc_, 1, GL_FALSE, m);
+        glUniform2f(glassTexOriginLoc_, u0, v0);
+        glUniform2f(glassTexScaleLoc_, du, dv);
+        glUniform2f(glassPxToUVLoc_, pxU, pxV);
+
+        // 三种底色：玻璃 / 红实心 / 录像中（深底 + 红环）
+        switch (b.style) {
+            case 1:  // 录像键（未录）
+                glUniform4f(glassFillLoc_, 0.776f, 0.157f, 0.157f, 0.86f);
+                glUniform3f(glassRimLoc_, 1.f, 1.f, 1.f);
+                break;
+            case 2:  // 录像中：深底，外沿红色
+                glUniform4f(glassFillLoc_, 0.024f, 0.031f, 0.043f, 0.72f);
+                glUniform3f(glassRimLoc_, 1.f, 0.322f, 0.322f);
+                break;
+            default: // 普通玻璃
+                glUniform4f(glassFillLoc_, 0.05f, 0.06f, 0.07f, 0.10f);
+                glUniform3f(glassRimLoc_, 1.f, 1.f, 1.f);
+                break;
+        }
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    }
+
+    glDisableVertexAttribArray(camPosLoc_);
+    glDisableVertexAttribArray(camTexLoc_);
+    glDisable(GL_BLEND);
+}
+
 // ---------------------------------------------------------------- 绘制
 
 void GlRenderer::renderFrame() {
@@ -549,10 +678,13 @@ void GlRenderer::renderFrame() {
     if (hasPreview) {
         if (first != previewSurface_ && !makeCurrent(previewSurface_)) return;
         drawScene(previewW_, previewH_, true, false);
+        // 操作坞的液态玻璃：采样刚画好的相机图像做折射，只在预览通道出现
+        drawGlassButtons(previewW_, previewH_);
         if (!eglSwapBuffers(display_, previewSurface_)) {
             LOGW("preview swap failed 0x%x", eglGetError());
         }
     }
+
 
     if ((frameCounter_++ % 30) == 0) {
         LOGI("frame preview=%d enc=%d pre=%d visible=%d pSurf=%p eSurf=%p preSurf=%p",
@@ -606,6 +738,12 @@ void GlRenderer::drawScene(int targetWidth, int targetHeight, bool fitInside,
     // 按 u 轴映射方向动态判断：不同机型变换矩阵可能自带 90°，写死横/竖屏会压扁
     uprightPortrait_ = std::fabs(texM[1]) > std::fabs(texM[0]);
     glUniformMatrix4fv(camTexMatrixLoc_, 1, GL_FALSE, texM);
+    // 玻璃通道要按同一套映射采样相机纹理：把视口与最终纹理矩阵记下来
+    vpX_ = vpX;
+    vpY_ = vpY;
+    vpW_ = vpW;
+    vpH_ = vpH;
+    std::memcpy(lastTexM_, texM, sizeof(lastTexM_));
 
     const GLfloat identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     glUniformMatrix4fv(camMatrixLoc_, 1, GL_FALSE, identity);

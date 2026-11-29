@@ -137,6 +137,28 @@ Java_com_dsh_bodycam_gl_WatermarkEngine_nativePromotePreRecordToEncoder(JNIEnv* 
 }
 
 extern "C" JNIEXPORT void JNICALL
+Java_com_dsh_bodycam_gl_WatermarkEngine_nativeSetGlassButtons(JNIEnv* env, jobject /*thiz*/,
+                                                             jlong handle, jfloatArray data) {
+    GlRenderer* r = toRenderer(handle);
+    if (!r || !data) return;
+    const jsize len = env->GetArrayLength(data);
+    if (len <= 0) {
+        r->setGlassButtons(nullptr, 0);
+        return;
+    }
+    std::vector<float> buf(static_cast<size_t>(len));
+    env->GetFloatArrayRegion(data, 0, len, buf.data());
+    r->setGlassButtons(buf.data(), static_cast<int>(buf.size()));
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_dsh_bodycam_gl_WatermarkEngine_nativeGlassSupported(JNIEnv* /*env*/, jobject /*thiz*/,
+                                                             jlong handle) {
+    GlRenderer* r = toRenderer(handle);
+    return (r && r->glassSupported()) ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT void JNICALL
 Java_com_dsh_bodycam_gl_WatermarkEngine_nativeSetRecording(JNIEnv* /*env*/, jobject /*thiz*/,
                                                            jlong handle, jboolean recording) {
     if (GlRenderer* r = toRenderer(handle)) r->setRecording(recording == JNI_TRUE);
