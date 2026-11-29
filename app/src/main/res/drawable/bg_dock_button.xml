@@ -1,28 +1,89 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  操作坞里的圆形次要按钮（拍照 / 录音 / 文件）。
-  1dp rule_2 圆环描边 + 水波；聚焦时换成 2dp 琥珀聚焦圈，与顶栏图标按钮同一信号。
+  操作坞里的圆形次要按钮（拍照 / 录音 / 文件）：iOS 26/27 那种「水滴玻璃」扣。
+
+  四层叠出边缘厚度，缺一层就会退化成「一条描边的圆」：
+    1. 底色：上下渐变（上亮下暗）——球面受光的第一层暗示；
+    2. 顶部高光：自上而下淡出的一道白，玻璃的「亮面」；
+    3. 内圈倒角：内缩 3dp 的淡白细环，与外沿错开才有厚度；
+    4. 外沿亮环：最外 1dp 的亮白环，就是水滴的边缘反射。
+
+  图标所在的那圈留白是半透明的（底色只到 38~40%），画面透得出来。
+  聚焦仍是 2dp 琥珀环（键盘/外设操作时的焦点信号），其余状态都是玻璃扣。
 -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- 聚焦：玻璃扣 + 2dp 琥珀环 -->
     <item android:state_focused="true">
-        <shape android:shape="oval">
-            <solid android:color="@android:color/transparent" />
-            <stroke
-                android:width="@dimen/rule_strong"
-                android:color="@color/accent" />
-        </shape>
+        <layer-list>
+            <item>
+                <shape android:shape="oval">
+                    <gradient
+                        android:type="linear"
+                        android:angle="270"
+                        android:startColor="@color/glass_fill_hi"
+                        android:endColor="@color/glass_fill_lo" />
+                </shape>
+            </item>
+            <item>
+                <shape android:shape="oval">
+                    <solid android:color="@android:color/transparent" />
+                    <stroke
+                        android:width="@dimen/rule_strong"
+                        android:color="@color/accent" />
+                </shape>
+            </item>
+        </layer-list>
     </item>
 
     <item>
         <ripple android:color="@color/ripple_on_paper">
             <item>
-                <shape android:shape="oval">
-                    <solid android:color="@android:color/transparent" />
-                    <stroke
-                        android:width="@dimen/rule_hair"
-                        android:color="@color/rule_2" />
-                </shape>
+                <layer-list>
+                    <!-- 1. 玻璃底：上亮下暗 -->
+                    <item>
+                        <shape android:shape="oval">
+                            <gradient
+                                android:type="linear"
+                                android:angle="270"
+                                android:startColor="@color/glass_fill_hi"
+                                android:endColor="@color/glass_fill_lo" />
+                        </shape>
+                    </item>
+                    <!-- 2. 顶部高光：玻璃的亮面 -->
+                    <item>
+                        <shape android:shape="oval">
+                            <gradient
+                                android:type="linear"
+                                android:angle="270"
+                                android:startColor="@color/glass_gloss"
+                                android:centerColor="#0DFFFFFF"
+                                android:endColor="@android:color/transparent" />
+                        </shape>
+                    </item>
+                    <!-- 3. 内圈倒角：与外沿错开 3dp 的淡白细环 -->
+                    <item
+                        android:bottom="@dimen/glass_bevel_inset"
+                        android:left="@dimen/glass_bevel_inset"
+                        android:right="@dimen/glass_bevel_inset"
+                        android:top="@dimen/glass_bevel_inset">
+                        <shape android:shape="oval">
+                            <solid android:color="@android:color/transparent" />
+                            <stroke
+                                android:width="@dimen/rule_hair"
+                                android:color="@color/glass_bevel" />
+                        </shape>
+                    </item>
+                    <!-- 4. 外沿亮环：水滴的边缘反射 -->
+                    <item>
+                        <shape android:shape="oval">
+                            <solid android:color="@android:color/transparent" />
+                            <stroke
+                                android:width="@dimen/rule_hair"
+                                android:color="@color/glass_rim" />
+                        </shape>
+                    </item>
+                </layer-list>
             </item>
         </ripple>
     </item>

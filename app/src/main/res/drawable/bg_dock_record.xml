@@ -1,25 +1,70 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  操作坞里的主按钮（录像）：红实心底 + 白字，与旧的右下录像键同一种红，不引入第二种强调。
-  聚焦时底色压深一档并加 2dp ink 描边。
+  操作坞里的主按钮（录像）：与三枚次要按钮同一套「水滴玻璃」，只是底色是红。
+  红色仍是全场唯一的实心强调（rec_fill），玻璃只叠高光与边缘，不改红本身。
+
+  四层与 bg_dock_button 一致：底色 / 顶部高光 / 内圈倒角 / 外沿亮环。
 -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
 
     <item android:state_focused="true">
-        <shape android:shape="oval">
-            <solid android:color="@color/rec_fill_focus" />
-            <stroke
-                android:width="@dimen/rule_strong"
-                android:color="@color/ink" />
-        </shape>
+        <layer-list>
+            <item>
+                <shape android:shape="oval">
+                    <solid android:color="@color/rec_fill_focus" />
+                </shape>
+            </item>
+            <item>
+                <shape android:shape="oval">
+                    <solid android:color="@android:color/transparent" />
+                    <stroke
+                        android:width="@dimen/rule_strong"
+                        android:color="@color/ink" />
+                </shape>
+            </item>
+        </layer-list>
     </item>
 
     <item>
         <ripple android:color="@color/ripple_on_paper">
             <item>
-                <shape android:shape="oval">
-                    <solid android:color="@color/rec_fill" />
-                </shape>
+                <layer-list>
+                    <item>
+                        <shape android:shape="oval">
+                            <solid android:color="@color/rec_fill" />
+                        </shape>
+                    </item>
+                    <item>
+                        <shape android:shape="oval">
+                            <gradient
+                                android:type="linear"
+                                android:angle="270"
+                                android:startColor="@color/glass_gloss"
+                                android:centerColor="#0DFFFFFF"
+                                android:endColor="@android:color/transparent" />
+                        </shape>
+                    </item>
+                    <item
+                        android:bottom="@dimen/glass_bevel_inset"
+                        android:left="@dimen/glass_bevel_inset"
+                        android:right="@dimen/glass_bevel_inset"
+                        android:top="@dimen/glass_bevel_inset">
+                        <shape android:shape="oval">
+                            <solid android:color="@android:color/transparent" />
+                            <stroke
+                                android:width="@dimen/rule_hair"
+                                android:color="@color/glass_bevel" />
+                        </shape>
+                    </item>
+                    <item>
+                        <shape android:shape="oval">
+                            <solid android:color="@android:color/transparent" />
+                            <stroke
+                                android:width="@dimen/rule_hair"
+                                android:color="@color/glass_rim" />
+                        </shape>
+                    </item>
+                </layer-list>
             </item>
         </ripple>
     </item>

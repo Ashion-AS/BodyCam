@@ -63,6 +63,20 @@
     <color name="scrim_well">#E60D1013</color>
 
     <!--
+      操作坞玻璃按钮（iOS 26/27 那种「水滴玻璃」感）：只作用于圆形按钮本身，
+      不是整条坞的底色——坞仍然透明，按钮是压在画面上的四颗玻璃扣。
+
+      四层叠出来的边缘：底色渐变（上亮下暗）+ 顶部高光 + 内圈倒角细环 + 外沿亮环。
+      底色用 paper 系而非纯白：白玻璃压在白墙上会把图标吃掉；深玻璃上浅色图标
+      在任何场景都立得住，和全局深色主题也一致。
+    -->
+    <color name="glass_fill_hi">#4D0D1013</color>
+    <color name="glass_fill_lo">#1F0D1013</color>
+    <color name="glass_gloss">#33FFFFFF</color>
+    <color name="glass_bevel">#24FFFFFF</color>
+    <color name="glass_rim">#6BFFFFFF</color>
+
+    <!--
       取景页（MainActivity）是沉浸式的，整屏都是画面：顶栏与操作坞**不铺底色**，
       上面那三档 scrim 只留给设置页/文件页/播放页这类有 paper 实底的页面。
       取景页的叠字靠投影兜底，见 values/styles.xml 的 *Overlay 样式。
