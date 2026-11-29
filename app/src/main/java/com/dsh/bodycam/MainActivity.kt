@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.graphics.SurfaceTexture
 import android.hardware.camera2.CameraManager
 import android.os.Build
@@ -19,8 +20,11 @@ import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.util.Log
+import android.widget.FrameLayout
 import android.widget.TextView
 import com.dsh.bodycam.camera.CameraController
 import com.dsh.bodycam.camera.CameraSpec
@@ -115,6 +119,12 @@ class MainActivity : Activity(), TriggerRouter.Listener {
     private lateinit var zoomSlider: com.dsh.bodycam.ui.ZoomSliderView
     private lateinit var topBar: View
     private lateinit var dockBar: View
+    private lateinit var rootView: FrameLayout
+    private lateinit var topColumn: View
+
+    /** 顶栏列的原始上内边距、操作坞的原始下外边距：沉浸式内缩时以它们为基准 */
+    private var topColumnBasePadding = -1
+    private var dockBaseMargin = -1
 
     /** 当前使用的摄像头能力；切换摄像头时整体替换 */
     private var currentSpec: CameraSpec? = null
@@ -285,6 +295,7 @@ class MainActivity : Activity(), TriggerRouter.Listener {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         bindViews()
+        applyImmersiveLayout()
 
         TriggerRouter.claimMainListener(this)
 
@@ -504,6 +515,8 @@ class MainActivity : Activity(), TriggerRouter.Listener {
         zoomSlider = findViewById(R.id.zoomSlider)
         topBar = findViewById(R.id.topBar)
         dockBar = findViewById(R.id.dockBar)
+        rootView = findViewById(R.id.root)
+        topColumn = findViewById(R.id.topColumn)
     }
 
     private fun handleIntent(intent: Intent?) {
@@ -1178,17 +1191,92 @@ class MainActivity : Activity(), TriggerRouter.Listener {
     }
 
     /**
+     * 沉浸式取景：画面铺满整屏，一直画到状态栏与导航栏底下。
+     *
+     * 主题里的 `statusBarColor` / `navigationBarColor` 是 paper 实底（设置页、
+     * 列表页需要它撑住版面），取景页必须按窗口覆盖成透明——否则上下各有一条
+     * 黑边，画面被夹在中间。再按 inset 把顶栏与操作坞内缩，否则读数会被状态栏
+     * 时钟压住、操作坞会落到手势条下面。
+     *
+     * 只作用于本页：其他页面不动，仍是 paper 底 + 常规系统栏。
+     */
+    private fun applyImmersiveLayout() {
+        val w = window
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            w.setDecorFitsSystemWindows(false)
+            // 深色取景画面：系统栏图标/文字保持浅色
+            w.insetsController?.setSystemBarsAppearance(
+                0,
+                WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                        WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            w.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        }
+        @Suppress("DEPRECATION")
+        run {
+            w.statusBarColor = Color.TRANSPARENT
+            w.navigationBarColor = Color.TRANSPARENT
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            // 三键导航时系统会给导航栏加一层半透明蒙版，不关掉的话「透明」白设
+            w.isNavigationBarContrastEnforced = false
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            // 刘海/挖孔屏：允许画面延伸到裁切区，否则顶部仍会留一条黑边
+            w.attributes = w.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        rootView.setOnApplyWindowInsetsListener { v, insets ->
+            val top: Int
+            val bottom: Int
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val bars = insets.getInsets(WindowInsets.Type.systemBars())
+                top = bars.top
+                bottom = bars.bottom
+            } else {
+                @Suppress("DEPRECATION")
+                top = insets.systemWindowInsetTop
+                @Suppress("DEPRECATION")
+                bottom = insets.systemWindowInsetBottom
+            }
+            if (topColumnBasePadding < 0) topColumnBasePadding = topColumn.paddingTop
+            topColumn.setPadding(
+                topColumn.paddingLeft,
+                topColumnBasePadding + top,
+                topColumn.paddingRight,
+                topColumn.paddingBottom
+            )
+            val lp = dockBar.layoutParams as FrameLayout.LayoutParams
+            if (dockBaseMargin < 0) dockBaseMargin = lp.bottomMargin
+            val target = dockBaseMargin + bottom
+            if (lp.bottomMargin != target) {
+                lp.bottomMargin = target
+                dockBar.layoutParams = lp
+            }
+            insets
+        }
+        rootView.requestApplyInsets()
+    }
+
+    /**
      * 纯视觉设置：顶栏/操作坞的描边开关、缩放条竖向长度。
      * 都只换背景 drawable 或改 LayoutParams，不碰相机会话，录像中也能改。
+     *
+     * 取景页是沉浸式的：整屏都是画面，两条栏**不铺底色**（半透明底会在画面上
+     * 压出一条带子），「描边」开关只决定要不要那两条/那圈 1dp 细线。
      */
     private fun applyUiAppearance() {
         topBar.setBackgroundResource(
-            if (SettingsStore.isTopBarRuleEnabled(this)) R.drawable.bg_top_bar_rule
-            else R.drawable.bg_top_bar
+            if (SettingsStore.isTopBarRuleEnabled(this)) R.drawable.bg_top_bar_hairline else 0
         )
         dockBar.setBackgroundResource(
-            if (SettingsStore.isDockRuleEnabled(this)) R.drawable.bg_dock_bar_rule
-            else R.drawable.bg_dock_bar
+            if (SettingsStore.isDockRuleEnabled(this)) R.drawable.bg_dock_bar_hairline else 0
         )
         val heightRes = when (SettingsStore.zoomSliderLength(this)) {
             0 -> R.dimen.zoom_slider_height_short

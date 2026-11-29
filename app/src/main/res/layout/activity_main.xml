@@ -12,6 +12,7 @@
   这里不出现任何写死的颜色值。
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/paper">
@@ -32,17 +33,21 @@
 
     <!-- 顶栏与校准行同一列自上而下排，不用魔法偏移去猜顶栏高度 -->
     <LinearLayout
+        android:id="@+id/topColumn"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="top"
         android:orientation="vertical">
 
-        <!-- 顶栏：与画面之间只用一条 1dp 分隔线，不投影、不做玻璃 -->
+        <!--
+          顶栏：**不铺底色**，读数与水印一样直接叠在取景画面上（文字自带投影，
+          亮场景下也读得清）。沉浸式下它还会按状态栏 inset 往下让，见
+          MainActivity.applyImmersiveLayout()。
+        -->
         <FrameLayout
             android:id="@+id/topBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@drawable/bg_top_bar"
             android:minHeight="@dimen/top_bar_height"
             android:paddingStart="@dimen/space_md"
             android:paddingTop="@dimen/space_xs"
@@ -233,6 +238,9 @@
       底部操作坞：拍照 / 录像 / 录音 / 文件，四枚圆形按钮横排。
       每枚都是「上图标、下文字」，拇指行程最短；录像仍是唯一实心红的主控件。
       录音与文件从这里进，顶栏不再保留同类入口。
+
+      **不铺底色**：四枚按钮直接叠在取景画面上，沉浸式下整屏都是画面；
+      按钮自己那圈细描边（bg_dock_button）足够界定可点区域。
     -->
     <LinearLayout
         android:id="@+id/dockBar"
@@ -241,7 +249,6 @@
         android:layout_gravity="bottom"
         android:layout_marginHorizontal="@dimen/space_sm"
         android:layout_marginBottom="@dimen/space_md"
-        android:background="@drawable/bg_dock_bar"
         android:baselineAligned="false"
         android:gravity="center_vertical"
         android:orientation="horizontal"
@@ -272,7 +279,7 @@
                 android:tint="@color/ink" />
 
             <TextView
-                style="@style/BodyCamLabel"
+                style="@style/BodyCamLabelOverlay"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_2xs"
@@ -305,7 +312,7 @@
 
             <TextView
                 android:id="@+id/labelRecord"
-                style="@style/BodyCamLabel"
+                style="@style/BodyCamLabelOverlay"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_2xs"
@@ -336,7 +343,7 @@
                 android:tint="@color/ink" />
 
             <TextView
-                style="@style/BodyCamLabel"
+                style="@style/BodyCamLabelOverlay"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_2xs"

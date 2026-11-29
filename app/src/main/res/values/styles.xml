@@ -36,6 +36,18 @@
         <item name="android:includeFontPadding">false</item>
     </style>
 
+    <!--
+      叠在取景画面上的标签（沉浸式取景页的底部操作坞）：多一道投影。
+      取景页不铺底色，白字压在亮画面上（比如白墙）没有投影就糊成一片；
+      与 BodyCamInstrumentOverlay 用同一道投影，两者在画面上是同一个信号。
+    -->
+    <style name="BodyCamLabelOverlay" parent="BodyCamLabel">
+        <item name="android:shadowColor">@color/text_shadow</item>
+        <item name="android:shadowDx">0</item>
+        <item name="android:shadowDy">1</item>
+        <item name="android:shadowRadius">4</item>
+    </style>
+
     <!-- 标题：页面级标题 -->
     <style name="BodyCamTitle">
         <item name="android:fontFamily">sans-serif-medium</item>

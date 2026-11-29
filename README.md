@@ -231,6 +231,34 @@ Audio→`Music`/`Ringtones`，Files→`Download`/`Documents`）。把音频写�
 
 ---
 
+## 四点五、取景页是沉浸式的：整屏都是画面
+
+取景页（`MainActivity`）**没有**上下黑边，相机画面一直画到状态栏和导航栏底下。
+做法（`applyImmersiveLayout()`）：
+
+- `setDecorFitsSystemWindows(false)`（API 30+）/ `LAYOUT_FULLSCREEN |
+  LAYOUT_HIDE_NAVIGATION`（26~29），窗口的 `statusBarColor` / `navigationBarColor`
+  按窗口覆盖成**透明**——主题里那两个是 `paper` 实底，那是给设置页/文件页撑版面的，
+  取景页必须覆盖掉，否则上下各留一条黑边；
+- 关掉 `isNavigationBarContrastEnforced`（API 29+ 三键导航会给导航栏加系统蒙版，
+  不关的话「透明」白设）；API 28+ 允许画面延伸进刘海/挖孔区；
+- 顶栏与操作坞按 **inset 内缩**：顶栏列加上状态栏高度、操作坞下外边距加上导航栏高度。
+  不然读数会被状态栏时钟压住、操作坞会落到手势条下面；
+- 系统栏图标保持浅色（深色取景画面）。
+
+**两层都不铺底色**：顶栏与操作坞原来是 `scrim_bar`（50%）/ `scrim_dock`（65%）半透明底，
+在沉浸式下会在画面上压出两条带子，现已删除（`bg_dock_bar*` 一并删掉）。可读性靠
+
+- 顶栏读数：`BodyCamInstrumentOverlay` / `BodyCamInstrumentLargeOverlay`，自带投影；
+- 操作坞文字：改成 `BodyCamLabelOverlay`（同样是 1dp 偏移 + 4dp 半径的投影）。
+
+设置页里「顶栏描边 / 操作坞描边」两个开关仍然有效，只是从「半透明底 + 细线」变成
+**只有细线**（`bg_top_bar_hairline` / `bg_dock_bar_hairline`）。
+
+> 其他页面（设置、文件、播放、录音）不动：它们有 paper 实底，仍用 `bg_top_bar` 那套。
+
+---
+
 ## 五、触发方式（按键 / 广播）与息屏
 
 界面底部是一条操作坞，四枚圆形按钮横排（上图标、下文字）：**拍照 / 录像 / 录音 / 文件**；
