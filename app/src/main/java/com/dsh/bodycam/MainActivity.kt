@@ -415,7 +415,30 @@ class MainActivity : Activity(), TriggerRouter.Listener {
         // 息屏后仍可用触发键停止；未录像且退到后台时交回，避免占用触发
         if (!recording) TriggerRouter.releaseMainListener(this)
         pipeline?.setPreviewVisible(false)
-        if (!recording) camera?.setStreaming(false)
+        if (!recording) {
+            camera?.setStreaming(false)
+            // 相机流已经停了，预录缓存必须跟着停。否则队列里留着断流前的旧帧，
+            // 回前台后新帧接在旧帧后面，中间隔着整段后台时间（实测 10 秒），
+            // 而队列按帧数裁剪、不看 PTS，这段空洞会被原样带进成片：
+            // 5 秒的预录窗口能交出 14.6 秒的视频跨度，成片里是 10 秒大空洞，
+            // 音频却连续采满——音视频长度完全对不上。
+            // 停掉后 onResume 的 applyPreRecordSetting() 会从零重新积累。
+            stopPreRecordForBackground()
+        }
+    }
+
+    /**
+     * 退到后台时把预录缓存一起停掉。
+     *
+     * 相机流停了以后缓存留着没有任何意义（采不到帧），只会把断流前后的帧拼成
+     * 一个带大空洞的队列。先摘掉 GL 的预录窗口再释放，避免渲染线程往已经释放
+     * 的 Surface 上画。
+     */
+    private fun stopPreRecordForBackground() {
+        val buf = preRecordBuffer ?: return
+        if (!buf.isRunning) return
+        pipeline?.setPreRecordSurface(null)
+        buf.release()
     }
 
     override fun onDestroy() {

@@ -39,6 +39,14 @@ class PreRecordBuffer(private val context: Context) {
     companion object {
         private const val TAG = "PreRecordBuffer"
         private const val STOP_TIMEOUT_MS = 2_000L
+
+        /**
+         * 相邻视频帧 PTS 允许的最大跳变（µs）：超过它说明相机流中间断过。
+         *
+         * 正常 30fps 时帧间隔 33ms，即使掉帧也就几百毫秒；2 秒已经是极端值，
+         * 而切后台/重建会话造成的断流通常是 10 秒以上，区分度足够。
+         */
+        private const val MAX_PTS_GAP_US = 2_000_000L
     }
 
     /** 队列里的一个编码后样本（原始时基 PTS，微秒） */
@@ -428,6 +436,20 @@ class PreRecordBuffer(private val context: Context) {
                 val buffer = c.getOutputBuffer(index)
                 if (buffer != null) {
                     synchronized(lock) {
+                        // 断流兜底：相机 PTS 一次跳变超过 2 秒，说明中间断过
+                        // （切后台、会话重建、相机被系统掐断……）。跳变点之前的
+                        // 旧帧和新帧拼在一起就是一段大空洞，而队列按帧数裁剪、
+                        // 不看 PTS，空洞会原样进成片——所以这里直接把旧帧丢掉，
+                        // 只保留断流之后的连续段。
+                        val prev = newestVideoPtsLocked()
+                        if (prev > 0 && info.presentationTimeUs - prev > MAX_PTS_GAP_US) {
+                            Log.w(
+                                TAG,
+                                "video pts jump ${(info.presentationTimeUs - prev) / 1000}ms, " +
+                                        "dropping ${videoQueue.size} stale frames"
+                            )
+                            videoQueue.clear()
+                        }
                         // 交接时也把停止前一瞬的帧收进来，成片开头更完整
                         videoQueue.addLast(
                             Frame(copyOut(buffer, info), info.presentationTimeUs, info.flags)
