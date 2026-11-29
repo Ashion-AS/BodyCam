@@ -71,6 +71,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/status_booting"
+                    android:textColor="@color/on_preview"
                     android:textSize="@dimen/text_readout" />
 
                 <!--
@@ -91,7 +92,7 @@
                         android:layout_height="@dimen/status_icon"
                         android:importantForAccessibility="no"
                         android:src="@drawable/ic_record"
-                        android:tint="@color/ink" />
+                        android:tint="@color/on_preview" />
 
                     <TextView
                         android:id="@+id/timerView"
@@ -131,7 +132,7 @@
                     android:focusable="true"
                     android:padding="@dimen/space_sm"
                     android:src="@drawable/ic_flash"
-                    android:tint="@color/muted"
+                    android:tint="@color/on_preview"
                     android:visibility="gone" />
 
                 <!-- 切换摄像头：多摄机型才显示 -->
@@ -145,7 +146,7 @@
                     android:focusable="true"
                     android:padding="@dimen/space_sm"
                     android:src="@drawable/ic_switch_camera"
-                    android:tint="@color/muted"
+                    android:tint="@color/on_preview"
                     android:visibility="gone" />
 
                 <ImageView
@@ -157,7 +158,8 @@
                     android:contentDescription="@string/title_settings"
                     android:focusable="true"
                     android:padding="@dimen/space_sm"
-                    android:src="@drawable/ic_settings" />
+                    android:src="@drawable/ic_settings"
+                    android:tint="@color/on_preview" />
             </LinearLayout>
         </FrameLayout>
 
@@ -255,25 +257,29 @@
         android:paddingHorizontal="@dimen/space_2xs"
         android:paddingVertical="@dimen/space_sm">
 
+        <!--
+          每个格子是一个**不可点**的竖向容器：只有上面那颗圆形的玻璃扣是热区，
+          下面的文字只是标签。这样拇指按在文字上不会误触发，圆扣本身 56dp
+          也远大于 48dp 的最小触控尺寸。
+        -->
         <!-- 拍照 -->
         <LinearLayout
-            android:id="@+id/btnShutter"
+            android:id="@+id/cellShutter"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:background="?android:attr/selectableItemBackground"
-            android:clickable="true"
-            android:contentDescription="@string/btn_capture"
-            android:focusable="true"
             android:gravity="center_horizontal"
             android:orientation="vertical"
             android:paddingVertical="@dimen/space_2xs">
 
             <ImageView
+                android:id="@+id/btnShutter"
                 android:layout_width="@dimen/dock_button_size"
                 android:layout_height="@dimen/dock_button_size"
                 android:background="@drawable/bg_dock_button"
-                android:importantForAccessibility="no"
+                android:clickable="true"
+                android:contentDescription="@string/btn_capture"
+                android:focusable="true"
                 android:padding="@dimen/space_sm"
                 android:src="@drawable/ic_capture"
                 android:tint="@color/ink" />
@@ -288,24 +294,22 @@
 
         <!-- 录像：主控件 -->
         <LinearLayout
-            android:id="@+id/btnRecord"
+            android:id="@+id/cellRecord"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:background="?android:attr/selectableItemBackground"
-            android:clickable="true"
-            android:contentDescription="@string/btn_record"
-            android:focusable="true"
             android:gravity="center_horizontal"
             android:orientation="vertical"
             android:paddingVertical="@dimen/space_2xs">
 
             <ImageView
-                android:id="@+id/iconRecord"
+                android:id="@+id/btnRecord"
                 android:layout_width="@dimen/dock_button_size"
                 android:layout_height="@dimen/dock_button_size"
                 android:background="@drawable/bg_dock_record"
-                android:importantForAccessibility="no"
+                android:clickable="true"
+                android:contentDescription="@string/btn_record"
+                android:focusable="true"
                 android:padding="@dimen/space_sm"
                 android:src="@drawable/ic_record"
                 android:tint="@color/ink" />
@@ -321,23 +325,22 @@
 
         <!-- 录音 -->
         <LinearLayout
-            android:id="@+id/btnAudioRecord"
+            android:id="@+id/cellAudio"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:background="?android:attr/selectableItemBackground"
-            android:clickable="true"
-            android:contentDescription="@string/title_audio_record"
-            android:focusable="true"
             android:gravity="center_horizontal"
             android:orientation="vertical"
             android:paddingVertical="@dimen/space_2xs">
 
             <ImageView
+                android:id="@+id/btnAudioRecord"
                 android:layout_width="@dimen/dock_button_size"
                 android:layout_height="@dimen/dock_button_size"
                 android:background="@drawable/bg_dock_button"
-                android:importantForAccessibility="no"
+                android:clickable="true"
+                android:contentDescription="@string/title_audio_record"
+                android:focusable="true"
                 android:padding="@dimen/space_sm"
                 android:src="@drawable/ic_mic"
                 android:tint="@color/ink" />
@@ -352,29 +355,28 @@
 
         <!-- 文件 -->
         <LinearLayout
-            android:id="@+id/btnFiles"
+            android:id="@+id/cellFiles"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:background="?android:attr/selectableItemBackground"
-            android:clickable="true"
-            android:contentDescription="@string/title_files"
-            android:focusable="true"
             android:gravity="center_horizontal"
             android:orientation="vertical"
             android:paddingVertical="@dimen/space_2xs">
 
             <ImageView
+                android:id="@+id/btnFiles"
                 android:layout_width="@dimen/dock_button_size"
                 android:layout_height="@dimen/dock_button_size"
                 android:background="@drawable/bg_dock_button"
-                android:importantForAccessibility="no"
+                android:clickable="true"
+                android:contentDescription="@string/title_files"
+                android:focusable="true"
                 android:padding="@dimen/space_sm"
                 android:src="@drawable/ic_folder"
                 android:tint="@color/ink" />
 
             <TextView
-                style="@style/BodyCamLabel"
+                style="@style/BodyCamLabelOverlay"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_2xs"

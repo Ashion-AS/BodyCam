@@ -2,8 +2,11 @@ package com.dsh.bodycam.ui
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.util.AttributeSet
 import android.view.MotionEvent
@@ -58,36 +61,55 @@ class ZoomSliderView @JvmOverloads constructor(
     /** 形状层透明度（约 75%）：条子不该比画面更抢眼 */
     private val shapeAlpha = 191
 
-    /** 把手略实一点（约 85%），手指仍能一眼找到 */
-    private val thumbAlpha = 217
 
-    private val trackWidth = 4f * density
+
+
+    /** 玻璃条比原来的细线粗一档：1dp 亮边 + 柱面高光需要有地方画 */
+    private val trackWidth = 6f * density
     private val thumbRadius = 9f * density
     private val tickRadius = 1.5f * density
+
+    /** 琥珀进度相对玻璃条的内缩，保证外沿亮环不会被填满 */
+    private val fillInset = 1f * density
 
     /** 倍率读数走字号令牌：当前值与上限同档，都是 text_md */
     private val labelSize = resources.getDimension(R.dimen.text_md)
 
-    private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.rule_2)
+    /** 玻璃条底色：上亮下暗，与操作坞那四颗玻璃扣同一套令牌 */
+    private val glassFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         alpha = shapeAlpha
     }
 
+    /** 柱面高光：左缘一道白、往右淡出，玻璃管的受光面 */
+    private val glassGlossPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        alpha = shapeAlpha
+    }
+
+    /** 外沿亮环：水滴边缘那圈反射 */
+    private val glassRimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.getColor(R.color.glass_rim)
+        style = Paint.Style.STROKE
+        strokeWidth = 1f * density
+    }
+
+    /** 刻度点：压在玻璃与琥珀填充上，用亮边色才看得见 */
+    private val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.getColor(R.color.glass_rim)
+    }
+
+    /**
+     * 滑过段与把手都用**不透明**琥珀：半透明时下面的底不同（管内有玻璃深底、
+     * 球有一半压在原始画面上），同一个色值叠出来会是两种颜色，看起来像没对齐。
+     */
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = context.getColor(R.color.accent)
-        alpha = shapeAlpha
     }
 
+    /** 把手：与滑过段同一支不透明琥珀，任何背景下都是同一个颜色 */
     private val thumbPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = context.getColor(R.color.accent)
-        alpha = thumbAlpha
     }
 
-    private val thumbHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.paper_3)
-        style = Paint.Style.STROKE
-        alpha = thumbAlpha
-    }
 
     /**
      * 倍率读数（当前值 / 上限共用同一套字形与字号）。
@@ -95,17 +117,17 @@ class ZoomSliderView @JvmOverloads constructor(
      * 它是这块控件唯一要读的信息，加粗 + 实投影保证压在亮画面上也清楚。
      */
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.ink)
+        color = context.getColor(R.color.on_preview)
         textAlign = Paint.Align.CENTER
         typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         textSize = labelSize
         // 用 text_glow（比普通叠字投影更实），字紧邻一圈压到 near-black
-        setShadowLayer(5f * density, 0f, 1f * density, context.getColor(R.color.text_glow))
+        setShadowLayer(3f * density, 0f, 1f * density, context.getColor(R.color.text_glow))
     }
 
-    /** 上限读数：只压一档颜色弱化，字号与当前值一致 */
+    /** 上限读数：与当前值同为纯白，只靠位置区分，不再压 alpha */
     private val maxLabelPaint = Paint(labelPaint).apply {
-        color = context.getColor(R.color.ink_2)
+        color = context.getColor(R.color.on_preview)
     }
 
     /** 轨道可用的上下边界（含把手半径的内缩，避免把手画出控件外） */
@@ -121,7 +143,6 @@ class ZoomSliderView @JvmOverloads constructor(
     private val labelBottomSpace = labelSize + thumbRadius + 6f * density
 
     init {
-        thumbHaloPaint.strokeWidth = 2f * density
         // 上下留白按字号现算，保证换字号后顶部/底部读数都不会被裁掉
         setPadding(
             (thumbRadius + 2 * density).toInt(),
@@ -138,6 +159,19 @@ class ZoomSliderView @JvmOverloads constructor(
         val top = paddingTop + thumbRadius
         val bottom = h - paddingBottom - thumbRadius
         trackRect.set(cx - trackWidth / 2f, top, cx + trackWidth / 2f, bottom)
+        // 渐变随尺寸重建：条子长度决定明暗过渡的跨度
+        glassFillPaint.shader = LinearGradient(
+            trackRect.left, trackRect.top, trackRect.left, trackRect.bottom,
+            context.getColor(R.color.glass_fill_hi),
+            context.getColor(R.color.glass_fill_lo),
+            Shader.TileMode.CLAMP
+        )
+        glassGlossPaint.shader = LinearGradient(
+            trackRect.left, 0f, trackRect.right, 0f,
+            context.getColor(R.color.glass_gloss),
+            Color.TRANSPARENT,
+            Shader.TileMode.CLAMP
+        )
     }
 
     /** 手势起点到底端（=1x）的距离比例换算成倍率 */
@@ -187,25 +221,33 @@ class ZoomSliderView @JvmOverloads constructor(
         val top = trackRect.top
         val bottom = trackRect.bottom
 
-        // 轨道：整条 muted 细线
         val halfTrack = trackWidth / 2f
-        segRect.set(cx - halfTrack, top, cx + halfTrack, bottom)
-        canvas.drawRoundRect(segRect, halfTrack, halfTrack, trackPaint)
 
-        // 已填充段：从底部（1x）一直到当前倍率
+        // 1. 玻璃底：上亮下暗，和操作坞的玻璃扣同一套令牌
+        segRect.set(trackRect)
+        canvas.drawRoundRect(segRect, halfTrack, halfTrack, glassFillPaint)
+
+        // 2. 柱面高光：左缘亮、往右淡出，看着像一根玻璃管
+        canvas.drawRoundRect(segRect, halfTrack, halfTrack, glassGlossPaint)
+
+        // 3. 已填充段：从底部（1x）到当前倍率，内缩一点让外沿亮环露出来
         val thumbY = bottom - (ratio - 1f) / (maxRatio - 1f) * (bottom - top)
-        segRect.set(cx - halfTrack, thumbY, cx + halfTrack, bottom)
-        canvas.drawRoundRect(segRect, halfTrack, halfTrack, fillPaint)
+        val innerR = (halfTrack - fillInset).coerceAtLeast(1f)
+        segRect.set(
+            trackRect.left + fillInset, thumbY,
+            trackRect.right - fillInset, bottom - fillInset
+        )
+        canvas.drawRoundRect(segRect, innerR, innerR, fillPaint)
 
-        // 刻度：1x / 中间档 / 最大倍率各一个小点，给手指定位参考
-        for (i in 0..2) {
-            val ty = bottom - i / 2f * (bottom - top)
-            canvas.drawCircle(cx, ty, tickRadius, trackPaint)
-        }
+        // 4. 只保留中间档一个点：两端就是条的端点，再画点只会糊住玻璃口
+        canvas.drawCircle(cx, (top + bottom) / 2f, tickRadius, tickPaint)
 
-        // 把手：实心圆 + 一圈深底描边，压在亮画面上也能看清
+        // 5. 外沿亮环：最后描一圈，压在填充之上才有「玻璃壳」的厚度
+        segRect.set(trackRect)
+        canvas.drawRoundRect(segRect, halfTrack, halfTrack, glassRimPaint)
+
+        // 把手：实心圆，不再套深色描边
         canvas.drawCircle(cx, thumbY, thumbRadius, thumbPaint)
-        canvas.drawCircle(cx, thumbY, thumbRadius, thumbHaloPaint)
 
         // 底部当前倍率，顶部最大倍率（基线按各自的留白摆放，换字号不会被裁）
         canvas.drawText(formatRatio(ratio), cx, height - 4f * density, labelPaint)

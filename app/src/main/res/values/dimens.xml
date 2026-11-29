@@ -42,12 +42,6 @@
     <!-- 底部操作坞：圆形图标按钮的直径，比 touch_target 大一档，拇指更容易命中 -->
     <dimen name="dock_button_size">56dp</dimen>
 
-    <!--
-      玻璃扣的内圈倒角：比外沿内缩这么多，画一圈更淡的细环。
-      两层错开才有「水滴」那种边缘厚度感，单圈描边只是一条线。
-    -->
-    <dimen name="glass_bevel_inset">3dp</dimen>
-
     <!-- 播放页加载圈：比 touch_target 大一档，居中时不至于显得空 -->
     <dimen name="loading_size">48dp</dimen>
 

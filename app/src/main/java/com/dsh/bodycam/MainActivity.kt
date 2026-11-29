@@ -126,6 +126,10 @@ class MainActivity : Activity(), TriggerRouter.Listener {
     private var topColumnBasePadding = -1
     private var dockBaseMargin = -1
 
+    /** 把 4 颗圆扣的位置交给渲染器时用的坐标缓冲（每颗 4 个 float） */
+    private val glassLoc = IntArray(2)
+    private val glassData = FloatArray(16)
+
     /** 当前使用的摄像头能力；切换摄像头时整体替换 */
     private var currentSpec: CameraSpec? = null
 
@@ -296,6 +300,7 @@ class MainActivity : Activity(), TriggerRouter.Listener {
         setContentView(R.layout.activity_main)
         bindViews()
         applyImmersiveLayout()
+        rootView.post { updateGlassButtons() }
 
         TriggerRouter.claimMainListener(this)
 
@@ -336,7 +341,7 @@ class MainActivity : Activity(), TriggerRouter.Listener {
                     applyOrientation()
                     // 水印四角内容/分组名可能在设置页刚改过，立刻重画一帧
                     updateWatermark()
-                    // 纯视觉项（描边开关、缩放条长度）改了要立刻生效
+                    // 纯视觉项（缩放条长度）改了要立刻生效
                     applyUiAppearance()
                 }
             }
@@ -362,7 +367,7 @@ class MainActivity : Activity(), TriggerRouter.Listener {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
 
-        // 描边开光与缩放条长度：布局里是「无描边 + 长」的默认值，这里按存储覆盖
+        // 缩放条长度：布局里是「长」的默认值，这里按存储覆盖
         applyUiAppearance()
 
         handleIntent(intent)
@@ -416,6 +421,7 @@ class MainActivity : Activity(), TriggerRouter.Listener {
         if (pipeline == null && hasCorePermission()) setup()
         // 从设置页回来：按最新设置拉起/停止预录缓存并刷新黄点
         if (!recording) applyPreRecordSetting()
+        rootView.post { updateGlassButtons() }
         updateUi()
     }
 
@@ -499,7 +505,9 @@ class MainActivity : Activity(), TriggerRouter.Listener {
         timerView = findViewById(R.id.timerView)
         btnShutter = findViewById(R.id.btnShutter)
         btnRecord = findViewById(R.id.btnRecord)
-        iconRecord = findViewById(R.id.iconRecord)
+        // 圆扣本身就是点击区（文字不是热区），所以录像键的「点击」与「外观」
+        // 是同一个视图：状态切换直接改这颗圆扣的底图与 tint
+        iconRecord = findViewById(R.id.btnRecord)
         iconRecordStatus = findViewById(R.id.iconRecordStatus)
         labelRecord = findViewById(R.id.labelRecord)
         debugView = findViewById(R.id.debugView)
@@ -730,7 +738,7 @@ class MainActivity : Activity(), TriggerRouter.Listener {
     private fun updateTorchButton() {
         if (!this::btnTorch.isInitialized) return
         val on = LightController.isOn(LightController.Kind.TORCH)
-        btnTorch.setColorFilter(getColor(if (on) R.color.accent else R.color.muted))
+        btnTorch.setColorFilter(getColor(if (on) R.color.accent else R.color.on_preview))
     }
 
     // ------------------------------------------------------------ 摄像头控制
@@ -1258,6 +1266,8 @@ class MainActivity : Activity(), TriggerRouter.Listener {
             if (lp.bottomMargin != target) {
                 lp.bottomMargin = target
                 dockBar.layoutParams = lp
+                // 操作坞位置变了，玻璃扣的屏幕坐标跟着变
+                rootView.post { updateGlassButtons() }
             }
             insets
         }
@@ -1265,19 +1275,53 @@ class MainActivity : Activity(), TriggerRouter.Listener {
     }
 
     /**
-     * 纯视觉设置：顶栏/操作坞的描边开关、缩放条竖向长度。
-     * 都只换背景 drawable 或改 LayoutParams，不碰相机会话，录像中也能改。
+     * 把 4 颗圆扣的屏幕位置与状态交给渲染器 —— 玻璃本体由 GL 在预览通道里画。
      *
-     * 取景页是沉浸式的：整屏都是画面，两条栏**不铺底色**（半透明底会在画面上
-     * 压出一条带子），「描边」开关只决定要不要那两条/那圈 1dp 细线。
+     * 为什么不在 View 层做：玻璃要折射**按钮背后那层真实相机画面**，而预览是
+     * SurfaceView（系统合成，Canvas/Compose 都采不到它的像素）；相机纹理本来
+     * 就在 GL 里，只有在那儿画才能拿到实时画面，且零 CPU 拷贝。
+     *
+     * 渲染器编不出着色器时（老驱动）退回 XML 玻璃底，按钮不至于变成一个空框。
+     */
+    private fun updateGlassButtons() {
+        val p = pipeline ?: return
+        val buttons = arrayOf(btnShutter, btnRecord, btnAudioRecord, btnFiles)
+        if (buttons.any { it.width == 0 || it.height == 0 }) return
+        if (!p.isGlassSupported()) {
+            // 退路：XML 玻璃底（与 GL 版同一套观感，只是折射的是半透明而不是画面）
+            btnShutter.setBackgroundResource(R.drawable.bg_dock_button)
+            btnAudioRecord.setBackgroundResource(R.drawable.bg_dock_button)
+            btnFiles.setBackgroundResource(R.drawable.bg_dock_button)
+            btnRecord.setBackgroundResource(
+                if (recording) R.drawable.bg_dock_record_on else R.drawable.bg_dock_record
+            )
+            p.setGlassButtons(FloatArray(0))
+            return
+        }
+        var i = 0
+        for (v in buttons) {
+            v.setBackgroundResource(R.drawable.bg_dock_touch)
+            v.getLocationInWindow(glassLoc)
+            glassData[i++] = glassLoc[0] + v.width / 2f
+            glassData[i++] = glassLoc[1] + v.height / 2f
+            glassData[i++] = v.width / 2f
+            glassData[i++] = when (v) {
+                btnRecord -> if (recording) 2f else 1f
+                else -> 0f
+            }
+        }
+        p.setGlassButtons(glassData)
+    }
+
+    /**
+     * 纯视觉设置：缩放条竖向长度。
+     * 只改 LayoutParams，不碰相机会话，录像中也能改。
+     *
+     * 取景页是沉浸式的：整屏都是画面，顶栏与操作坞都**不铺底、也不描边**，
+     * 任何底色都会在画面上压出一条带子。
      */
     private fun applyUiAppearance() {
-        topBar.setBackgroundResource(
-            if (SettingsStore.isTopBarRuleEnabled(this)) R.drawable.bg_top_bar_hairline else 0
-        )
-        dockBar.setBackgroundResource(
-            if (SettingsStore.isDockRuleEnabled(this)) R.drawable.bg_dock_bar_hairline else 0
-        )
+
         val heightRes = when (SettingsStore.zoomSliderLength(this)) {
             0 -> R.dimen.zoom_slider_height_short
             1 -> R.dimen.zoom_slider_height_medium
@@ -2023,9 +2067,8 @@ class MainActivity : Activity(), TriggerRouter.Listener {
                 else -> R.string.btn_record
             }
         )
-        iconRecord.setBackgroundResource(
-            if (recording) R.drawable.bg_dock_record_on else R.drawable.bg_dock_record
-        )
+        // 圆扣的底由 GL 画（液态玻璃，采样真实相机画面）；这里只处理退路与状态
+        updateGlassButtons()
         // 未录像：红实心 + 白字；录像中：反过来，深底 + 红字
         labelRecord.setTextColor(getColor(if (recording) R.color.rec_signal else R.color.ink))
         iconRecord.setColorFilter(getColor(if (recording) R.color.rec_signal else R.color.ink))

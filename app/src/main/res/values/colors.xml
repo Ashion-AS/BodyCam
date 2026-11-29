@@ -66,14 +66,14 @@
       操作坞玻璃按钮（iOS 26/27 那种「水滴玻璃」感）：只作用于圆形按钮本身，
       不是整条坞的底色——坞仍然透明，按钮是压在画面上的四颗玻璃扣。
 
-      四层叠出来的边缘：底色渐变（上亮下暗）+ 顶部高光 + 内圈倒角细环 + 外沿亮环。
+      四层叠出来的边缘：底色渐变（上亮下暗）+ 顶部高光 + 内缘柔光 + 外沿亮环。
       底色用 paper 系而非纯白：白玻璃压在白墙上会把图标吃掉；深玻璃上浅色图标
       在任何场景都立得住，和全局深色主题也一致。
     -->
     <color name="glass_fill_hi">#4D0D1013</color>
     <color name="glass_fill_lo">#1F0D1013</color>
     <color name="glass_gloss">#33FFFFFF</color>
-    <color name="glass_bevel">#24FFFFFF</color>
+    <color name="glass_edge_glow">#26FFFFFF</color>
     <color name="glass_rim">#6BFFFFFF</color>
 
     <!--
@@ -96,5 +96,12 @@
 
     <!-- 按下反馈的水波颜色，与所在控件的墨色/信号色同源 -->
     <color name="ripple_on_paper">#33ECEFF2</color>
+
+    <!--
+      压在实时取景画面上的前景色：纯白。
+      顶栏的分辨率读数与右侧图标都盖在相机画面上，ink 那档偏灰，暗场景里会糊；
+      纯白配 text_shadow 投影在任何底子上都立得住。
+    -->
+    <color name="on_preview">#FFFFFF</color>
 
 </resources>

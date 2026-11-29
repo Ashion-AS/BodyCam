@@ -34,8 +34,6 @@ class SettingsActivity : Activity() {
     private lateinit var swPreRecord: Switch
     private lateinit var swLoopRecord: Switch
     private lateinit var swDebugOverlay: Switch
-    private lateinit var swTopBarRule: Switch
-    private lateinit var swDockRule: Switch
     private lateinit var rgZoomSliderLength: RadioGroup
     private lateinit var rgStorageMode: RadioGroup
     private lateinit var rgDiskWarn: RadioGroup
@@ -81,8 +79,6 @@ class SettingsActivity : Activity() {
         swPreRecord = findViewById(R.id.swPreRecord)
         swLoopRecord = findViewById(R.id.swLoopRecord)
         swDebugOverlay = findViewById(R.id.swDebugOverlay)
-        swTopBarRule = findViewById(R.id.swTopBarRule)
-        swDockRule = findViewById(R.id.swDockRule)
         rgZoomSliderLength = findViewById(R.id.rgZoomSliderLength)
         rgStorageMode = findViewById(R.id.rgStorageMode)
         rgDiskWarn = findViewById(R.id.rgDiskWarn)
@@ -142,15 +138,6 @@ class SettingsActivity : Activity() {
             SettingsStore.setLoopRecordEnabled(this, checked)
         }
 
-        swTopBarRule.isChecked = SettingsStore.isTopBarRuleEnabled(this)
-        swTopBarRule.setOnCheckedChangeListener { _, checked ->
-            SettingsStore.setTopBarRuleEnabled(this, checked)
-        }
-
-        swDockRule.isChecked = SettingsStore.isDockRuleEnabled(this)
-        swDockRule.setOnCheckedChangeListener { _, checked ->
-            SettingsStore.setDockRuleEnabled(this, checked)
-        }
 
         buildDurationOptions()
         buildPostRecordOptions()

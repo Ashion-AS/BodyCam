@@ -62,8 +62,6 @@ object SettingsStore {
     private const val KEY_WM_FIELD_BR = "wm_field_br"
     private const val KEY_WM_GROUP_NAME = "wm_group_name"
     private const val KEY_WM_USER_NAME = "wm_user_name"
-    private const val KEY_UI_TOP_BAR_RULE = "ui_top_bar_rule"
-    private const val KEY_UI_DOCK_RULE = "ui_dock_rule"
     private const val KEY_UI_ZOOM_SLIDER_LENGTH = "ui_zoom_slider_length"
     private const val KEY_STORAGE_COMPAT = "storage_compat"
 
@@ -540,23 +538,6 @@ object SettingsStore {
 
     // ------------------------------------------------------------ UI 设置
 
-    /** 顶栏上下描边：默认关闭，保持 8d84dc1 之后的「与画面自然衔接」观感 */
-    fun isTopBarRuleEnabled(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_UI_TOP_BAR_RULE, false)
-
-    fun setTopBarRuleEnabled(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean(KEY_UI_TOP_BAR_RULE, enabled).apply()
-        listener?.onSettingsChanged()
-    }
-
-    /** 底部操作坞外圈描边：默认关闭 */
-    fun isDockRuleEnabled(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_UI_DOCK_RULE, false)
-
-    fun setDockRuleEnabled(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean(KEY_UI_DOCK_RULE, enabled).apply()
-        listener?.onSettingsChanged()
-    }
 
     /**
      * 缩放条竖向长度档位：0 = 短、1 = 中、2 = 长。
